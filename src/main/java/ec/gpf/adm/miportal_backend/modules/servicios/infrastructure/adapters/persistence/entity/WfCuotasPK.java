@@ -1,0 +1,24 @@
+package ec.gpf.adm.miportal_backend.modules.servicios.infrastructure.adapters.persistence.entity;
+
+import jakarta.persistence.Column;
+import jakarta.persistence.Embeddable;
+import lombok.AllArgsConstructor;
+import lombok.Getter;
+import lombok.NoArgsConstructor;
+import lombok.Setter;
+
+import java.io.Serializable;
+
+@AllArgsConstructor
+@NoArgsConstructor
+@Getter
+@Setter
+@Embeddable
+public class WfCuotasPK implements Serializable {
+    private static final long serialVersionUID = 1L;
+    @Column(name="CODIGO_PROCESO", unique=true, nullable=false, precision=12)
+    private long codigoProceso;
+
+    @Column(name="CODIGO", unique=true, nullable=false, precision=12)
+    private long codigo;
+}

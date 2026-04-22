@@ -1,0 +1,105 @@
+package ec.gpf.adm.miportal_backend.modules.servicios.infrastructure.adapters.rest.controller.gestionMatrizPrestamos;
+
+import ec.gpf.adm.miportal_backend.modules.servicios.application.dto.NivelesAprobacionDto;
+import ec.gpf.adm.miportal_backend.modules.servicios.application.port.in.WfNivelAprobacionServicePortUseCase;
+import ec.gpf.adm.miportal_backend.modules.servicios.domain.model.gestionMatrizPrestamos.WfNivelAprobacion;
+import ec.gpf.adm.miportal_backend.modules.servicios.infrastructure.adapters.rest.dto.request.FiltrosRequest;
+import ec.gpf.adm.miportal_backend.modules.servicios.infrastructure.adapters.rest.dto.request.gestionMatrizPrestamos.NivelAprobacionRequest;
+import ec.gpf.adm.miportal_backend.modules.servicios.infrastructure.adapters.rest.mapper.gestionMatrizPrestamos.NivelAprobacionDtoMapper;
+import ec.gpf.adm.miportal_backend.shared.utils.InfoTransactionEntity;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
+import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.dao.DataAccessException;
+import org.springframework.data.domain.Page;
+import org.springframework.data.domain.PageRequest;
+import org.springframework.data.domain.Pageable;
+import org.springframework.http.HttpStatus;
+import org.springframework.http.ResponseEntity;
+import org.springframework.web.bind.annotation.*;
+
+import java.util.ArrayList;
+import java.util.List;
+
+@CrossOrigin(origins = "*", allowedHeaders = "*")
+@RestController
+@RequestMapping("/api/nivelAprobacion")
+public class NivelAprobacionController {
+
+    private static final Logger logger = LoggerFactory.getLogger(NivelAprobacionController.class);
+
+    @Autowired
+    private WfNivelAprobacionServicePortUseCase nivelAprobacionUseCase;
+    @Autowired private NivelAprobacionDtoMapper mapper;
+
+    @PostMapping("/porFiltrosBusquedaPaginada")
+    public ResponseEntity<?> buscarPorFiltrosBusqueda(
+            @RequestBody FiltrosRequest filtrosRequest,
+            @RequestParam(defaultValue = "0")  Integer pagina,
+            @RequestParam(defaultValue = "10") Integer cantidad) {
+        InfoTransactionEntity response = new InfoTransactionEntity();
+        Pageable pageable = PageRequest.of(pagina, cantidad);
+        String[] arr = filtrosRequest.estados.split(",");
+        List<String> estadosFiltro = new ArrayList<>();
+        for (String e : arr) estadosFiltro.add(e.trim());
+        try {
+            Page<NivelesAprobacionDto> lista = nivelAprobacionUseCase.buscarFiltrosBusqueda(
+                    filtrosRequest.getCodigo(), filtrosRequest.getNombre(), estadosFiltro, pageable);
+            response.setDato(lista);
+            response.setMensaje(lista.isEmpty() ? "La lista se encuentra vacía" : "Información cargada exitósamente");
+            response.setError(null);
+            return ResponseEntity.ok(response);
+        } catch (DataAccessException e) {
+            logger.error(e.getMessage());
+            response.setDato(null);
+            response.setMensaje("Error al realizar la consulta en la base de datos");
+            response.setError(e.getMessage().concat(": ").concat(e.getMostSpecificCause().getMessage()));
+            return ResponseEntity.status(HttpStatus.INTERNAL_SERVER_ERROR).body(response);
+        }
+    }
+
+    @PostMapping("/guardar")
+    public ResponseEntity<?> create(@RequestBody NivelAprobacionRequest request) {
+        InfoTransactionEntity response = new InfoTransactionEntity();
+        try {
+            WfNivelAprobacion nuevo = nivelAprobacionUseCase.guardar(mapper.toDomain(request));
+            response.setDato(nuevo);
+            response.setMensaje("El registro ha sido creado con éxito!");
+            response.setError(null);
+            return ResponseEntity.status(HttpStatus.CREATED).body(response);
+        } catch (DataAccessException e) {
+            logger.error(e.getMessage());
+            response.setDato(null);
+            response.setMensaje("Error al insertar en la base de datos");
+            response.setError(e.getMessage().concat(": ").concat(e.getMostSpecificCause().getMessage()));
+            return ResponseEntity.status(HttpStatus.INTERNAL_SERVER_ERROR).body(response);
+        }
+    }
+
+    @PutMapping("/actualizar/{codigo}")
+    public ResponseEntity<?> update(@RequestBody NivelAprobacionRequest request, @PathVariable Long codigo) {
+        InfoTransactionEntity response = new InfoTransactionEntity();
+        WfNivelAprobacion actual = nivelAprobacionUseCase.buscarPorCodigo(codigo);
+        if (actual == null) {
+            response.setDato(null);
+            response.setMensaje("No se pudo editar, el ID: " + codigo + " no existe en la base de datos!");
+            response.setError(null);
+            return ResponseEntity.status(HttpStatus.NOT_FOUND).body(response);
+        }
+        try {
+            actual.setDescripcion(request.getDescripcion());
+            actual.setActivo(request.getActivo());
+            WfNivelAprobacion actualizado = nivelAprobacionUseCase.guardar(actual);
+            response.setDato(actualizado);
+            response.setMensaje("El registro ha sido actualizado con éxito!");
+            response.setError(null);
+            return ResponseEntity.status(HttpStatus.CREATED).body(response);
+        } catch (DataAccessException e) {
+            logger.error(e.getMessage());
+            response.setDato(null);
+            response.setMensaje("Error al actualizar");
+            response.setError(e.getMessage().concat(": ").concat(e.getMostSpecificCause().getMessage()));
+            return ResponseEntity.status(HttpStatus.INTERNAL_SERVER_ERROR).body(response);
+        }
+    }
+}
